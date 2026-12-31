@@ -1,0 +1,25 @@
+name: Windows checks
+on: push
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run the offline examples and edge cases
+        run: python -m unittest -v
+      - name: Compare a temporary capture against itself
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP 'nicdiff-local.json'
+          .\capture.ps1 -Path $file
+          $sample = Get-Content -Raw -LiteralPath $file | ConvertFrom-Json
+          if (@($sample.interfaces).Count -lt 1) { throw 'No active adapter on runner' }
+          python .\nicdiff.py $file $file
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected result for identical inputs' }
